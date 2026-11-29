@@ -3,10 +3,12 @@ import time
 
 import pytest
 
+import stats
 from db import get_db
 from stats import (
     StatsBuffer,
     bot_started,
+    empty_activity_stats,
     flush_buffer,
     format_uptime,
     global_summary,
@@ -16,6 +18,7 @@ from stats import (
     server_leaderboard,
     server_summary,
     server_user_stats,
+    website_activity_stats,
     website_stats,
     write_heartbeat,
 )
@@ -74,6 +77,109 @@ def test_flush_empty_buffer(schema):
     buffer = StatsBuffer()
     assert flush_buffer(buffer, str(schema)) is True
     assert buffer.snapshot() == ({}, {}, 0)
+
+
+def test_flush_buffer_records_hourly_activity(schema):
+    buffer = StatsBuffer()
+    buffer.record(1, 10)
+    buffer.record(2, 20)
+
+    assert flush_buffer(buffer, str(schema)) is True
+
+    conn = get_db(str(schema), readonly=True)
+    try:
+        rows = conn.execute(
+            "SELECT bucket_start, meows FROM meow_activity_hourly"
+        ).fetchall()
+    finally:
+        conn.close()
+
+    assert len(rows) == 1
+    assert rows[0]["bucket_start"] % 3600 == 0
+    assert rows[0]["meows"] == 2
+
+
+def test_flush_buffer_prunes_old_activity(schema, monkeypatch):
+    monkeypatch.setattr(stats, "ACTIVITY_RETENTION_DAYS", 1)
+    old_bucket = int(time.time()) - 10 * 86400
+    conn = get_db(str(schema))
+    try:
+        conn.execute(
+            "INSERT INTO meow_activity_hourly (bucket_start, meows) VALUES (?, ?)",
+            (old_bucket - (old_bucket % 3600), 99),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    buffer = StatsBuffer()
+    buffer.record(1, 10)
+    assert flush_buffer(buffer, str(schema)) is True
+
+    conn = get_db(str(schema), readonly=True)
+    try:
+        buckets = {
+            row["bucket_start"]
+            for row in conn.execute("SELECT bucket_start FROM meow_activity_hourly")
+        }
+    finally:
+        conn.close()
+
+    assert old_bucket - (old_bucket % 3600) not in buckets
+
+
+def test_website_activity_stats(schema):
+    now = int(time.time())
+    bucket = now - (now % 3600)
+    conn = get_db(str(schema))
+    try:
+        conn.executemany(
+            "INSERT INTO meow_activity_hourly (bucket_start, meows) VALUES (?, ?)",
+            [
+                (bucket - 10 * 86400, 100),
+                (bucket - 2 * 86400, 5),
+                (bucket, 7),
+            ],
+        )
+        conn.executemany(
+            "INSERT INTO meow_counts (guild_id, user_id, count, last_meow_at) "
+            "VALUES (?, ?, ?, ?)",
+            [
+                (1, 10, 3, now - 100),
+                (1, 11, 2, now - 100),
+                (2, 10, 2, now - 3 * 86400),
+                (2, 12, 1, now - 3 * 86400),
+            ],
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    data = website_activity_stats(str(schema))
+
+    assert data["meows_24h"] == 7
+    assert data["meows_7d"] == 12
+    assert data["active_meowers_24h"] == 2
+    assert data["active_meowers_7d"] == 3
+    assert data["repeat_meowers_pct"] == 67
+    assert data["last_meow_at"] == now - 100
+    assert data["busiest_hour_utc"] == (bucket // 3600) % 24
+    assert len(data["daily_7d"]) == 7
+    assert data["daily_7d"][-1]["meows"] == 7
+    assert data["peak_day_meows"] == 7
+
+
+def test_website_activity_stats_without_hourly_table(tmp_path):
+    path = tmp_path / "old.db"
+    path.touch()
+
+    data = website_activity_stats(str(path))
+
+    assert set(data) == set(empty_activity_stats())
+    assert data["meows_24h"] == 0
+    assert data["active_meowers_7d"] == 0
+    assert data["busiest_hour_utc"] is None
+    assert len(data["daily_7d"]) == 7
 
 
 def test_server_user_stats_and_leaderboard(schema):
