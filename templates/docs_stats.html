@@ -6,6 +6,8 @@
 {% block docs_content %}
 <h2>what counts</h2>
 <p>one successful bot reply adds one meow for the author in that server. blocked channels, rate limited messages, bot authors, and failed sends do not count. totals are all time and are kept separately for each server.</p>
+<h2>the website</h2>
+<p>the stats page shows all time totals plus meows, active meowers, and repeat meower share over the last 24 hours and 7 days. recent activity is grouped into utc hourly buckets and kept for 30 days. the busiest hour in that window and last recorded meow use the bot's flush time, so they are approximate.</p>
 <h2>the commands</h2>
 <h3><code>/stats [user]</code></h3>
 <p>shows the user's rank and share in this server, their last meow, the server total, and their global total and rank. leave out the user to check yourself.</p>
@@ -20,6 +22,6 @@
 <p>rank 1 is the highest count. if two people have the same count, they share the same rank.</p>
 <h2>when numbers update</h2>
 <p>a new meow can take a few seconds to appear. server and global totals may take a few minutes to catch up. if a number still looks wrong after that, check the troubleshooting guide.</p>
-<h2>privacy</h2>
-<p>stats store discord ids and counts. message text is not stored. the <a href="{{ url_for('privacy_page') }}">privacy page</a> lists the full set of data and the retention details.</p>
+<h2>data details</h2>
+<p>the <a href="{{ url_for('privacy_page') }}">privacy page</a> lists what the bot keeps and for how long.</p>
 {% endblock %}
