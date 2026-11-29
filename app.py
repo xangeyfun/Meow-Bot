@@ -79,7 +79,7 @@ _stats_cache = {"value": None, "expires": 0.0}
 
 
 def _empty_stats():
-    return {
+    data = {
         "total_meows": 0,
         "total_guilds": 0,
         "total_users": 0,
@@ -91,6 +91,8 @@ def _empty_stats():
         "meows_per_guild": 0,
         "meows_per_user": 0,
     }
+    data.update(stats.empty_activity_stats())
+    return data
 
 
 def _with_derived_stats(data):
@@ -117,6 +119,12 @@ def get_site_stats():
     except Exception:
         logger.exception("Failed to read stats from the database")
         data = _empty_stats()
+    else:
+        try:
+            data.update(stats.website_activity_stats())
+        except Exception:
+            logger.exception("Failed to read activity stats from the database")
+            data.update(stats.empty_activity_stats())
 
     data["uptime"] = stats.format_uptime(data.get("uptime_seconds", 0))
     _with_derived_stats(data)
@@ -199,6 +207,17 @@ def stats_api():
             "total_meows": data["total_meows"],
             "total_guilds": data["total_guilds"],
             "total_users": data["total_users"],
+            "meows_24h": data["meows_24h"],
+            "meows_7d": data["meows_7d"],
+            "active_meowers_24h": data["active_meowers_24h"],
+            "active_meowers_7d": data["active_meowers_7d"],
+            "repeat_meowers_pct": data["repeat_meowers_pct"],
+            "busiest_hour_utc": data["busiest_hour_utc"],
+            "online": data["online"],
+            "uptime": data["uptime"],
+            "uptime_seconds": data["uptime_seconds"],
+            "started_at": data["started_at"],
+            "last_heartbeat": data["last_heartbeat"],
         }
     )
 
