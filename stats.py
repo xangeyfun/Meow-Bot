@@ -1,5 +1,6 @@
 import collections
 import logging
+import sqlite3
 import threading
 import time
 
@@ -7,6 +8,8 @@ from db import get_db
 
 logger = logging.getLogger("stats")
 _flush_lock = threading.Lock()
+ACTIVITY_RETENTION_DAYS = 30
+HEARTBEAT_TIMEOUT_SECONDS = 90
 
 
 class StatsBuffer:
@@ -65,6 +68,15 @@ def flush_buffer(buffer, db_path=None):
             )
             conn.execute(
                 "UPDATE bot_stats SET total_meows = total_meows + ? WHERE id = 1", (total,)
+            )
+            conn.execute(
+                "INSERT INTO meow_activity_hourly (bucket_start, meows) VALUES (?, ?) "
+                "ON CONFLICT(bucket_start) DO UPDATE SET meows = meows + excluded.meows",
+                (now - (now % 3600), total),
+            )
+            conn.execute(
+                "DELETE FROM meow_activity_hourly WHERE bucket_start < ?",
+                (now - ACTIVITY_RETENTION_DAYS * 86400,),
             )
             conn.commit()
         except Exception:
@@ -252,6 +264,104 @@ def global_total(db_path=None):
         conn.close()
 
 
+def empty_activity_stats(now=None):
+    now = int(now if now is not None else time.time())
+    today = now // 86400
+    return {
+        "meows_24h": 0,
+        "meows_7d": 0,
+        "active_meowers_24h": 0,
+        "active_meowers_7d": 0,
+        "repeat_meowers_pct": 0,
+        "last_meow_at": None,
+        "busiest_hour_utc": None,
+        "daily_7d": [
+            {
+                "day": time.strftime("%m-%d", time.gmtime((today - offset) * 86400)),
+                "meows": 0,
+            }
+            for offset in range(6, -1, -1)
+        ],
+        "peak_day_meows": 0,
+    }
+
+
+def website_activity_stats(db_path=None):
+    now = int(time.time())
+    empty = empty_activity_stats(now)
+    try:
+        conn = get_db(db_path, readonly=True)
+    except sqlite3.OperationalError:
+        return empty
+
+    try:
+        row = conn.execute(
+            """
+            WITH per_user AS (
+                SELECT user_id, SUM(count) AS meows
+                FROM meow_counts
+                GROUP BY user_id
+            )
+            SELECT
+                (SELECT COALESCE(SUM(meows), 0) FROM meow_activity_hourly
+                 WHERE bucket_start >= ?) AS meows_24h,
+                (SELECT COALESCE(SUM(meows), 0) FROM meow_activity_hourly
+                 WHERE bucket_start >= ?) AS meows_7d,
+                (SELECT COUNT(DISTINCT CASE WHEN last_meow_at >= ? THEN user_id END)
+                 FROM meow_counts) AS active_24h,
+                (SELECT COUNT(DISTINCT CASE WHEN last_meow_at >= ? THEN user_id END)
+                 FROM meow_counts) AS active_7d,
+                (SELECT COUNT(*) FROM per_user) AS lifetime_users,
+                (SELECT COUNT(*) FROM per_user WHERE meows > 1) AS repeat_users,
+                (SELECT MAX(last_meow_at) FROM meow_counts) AS last_meow_at
+            """,
+            (now - 86400, now - 7 * 86400, now - 86400, now - 7 * 86400),
+        ).fetchone()
+        peak_row = conn.execute(
+            "SELECT bucket_start FROM meow_activity_hourly WHERE meows > 0 "
+            "ORDER BY meows DESC, bucket_start DESC LIMIT 1"
+        ).fetchone()
+        daily_rows = conn.execute(
+            "SELECT bucket_start, SUM(meows) AS meows FROM meow_activity_hourly "
+            "WHERE bucket_start >= ? GROUP BY bucket_start / 86400 ORDER BY bucket_start",
+            (now - 7 * 86400,),
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return empty
+    finally:
+        conn.close()
+
+    lifetime_users = row["lifetime_users"] or 0
+    repeat_users = row["repeat_users"] or 0
+    daily_counts = {
+        daily["bucket_start"] // 86400: daily["meows"] or 0 for daily in daily_rows
+    }
+    today = now // 86400
+    daily_7d = [
+        {
+            "day": time.strftime("%m-%d", time.gmtime((today - offset) * 86400)),
+            "meows": daily_counts.get(today - offset, 0),
+        }
+        for offset in range(6, -1, -1)
+    ]
+
+    return {
+        "meows_24h": row["meows_24h"] or 0,
+        "meows_7d": row["meows_7d"] or 0,
+        "active_meowers_24h": row["active_24h"] or 0,
+        "active_meowers_7d": row["active_7d"] or 0,
+        "repeat_meowers_pct": (
+            round(100 * repeat_users / lifetime_users) if lifetime_users else 0
+        ),
+        "last_meow_at": row["last_meow_at"],
+        "busiest_hour_utc": (
+            (peak_row["bucket_start"] // 3600) % 24 if peak_row else None
+        ),
+        "daily_7d": daily_7d,
+        "peak_day_meows": max((entry["meows"] for entry in daily_7d), default=0),
+    }
+
+
 def website_stats(db_path=None):
     now = int(time.time())
     conn = get_db(db_path, readonly=True)
@@ -276,7 +386,8 @@ def website_stats(db_path=None):
 
     last_heartbeat = row["last_heartbeat"]
     started_at = row["started_at"]
-    online = bool(last_heartbeat and now - last_heartbeat <= 90)
+    heartbeat_age = max(0, now - last_heartbeat) if last_heartbeat else None
+    online = bool(last_heartbeat and heartbeat_age <= HEARTBEAT_TIMEOUT_SECONDS)
     uptime_seconds = max(0, now - started_at) if started_at and online else 0
 
     return {
@@ -288,6 +399,7 @@ def website_stats(db_path=None):
         "online": online,
         "uptime_seconds": uptime_seconds,
     }
+
 
 
 def format_uptime(seconds):
