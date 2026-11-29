@@ -7,6 +7,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const meowArt = document.querySelector("[data-meow-art]");
   const copyButtons = document.querySelectorAll("[data-copy]");
   const statNodes = document.querySelectorAll("[data-stat]");
+  const statusNodes = {
+    state: document.querySelectorAll("[data-status-state]"),
+    dot: document.querySelectorAll("[data-status-dot]"),
+    lede: document.querySelectorAll("[data-status-lede]"),
+    fresh: document.querySelectorAll("[data-status-fresh]"),
+    cat: document.querySelectorAll("[data-status-cat]"),
+    uptime: document.querySelectorAll("[data-status-uptime]"),
+    heartbeat: document.querySelectorAll("[data-status-heartbeat]"),
+    started: document.querySelectorAll("[data-status-started]"),
+  };
+  const hasStatus = Object.values(statusNodes).some((nodes) => nodes.length);
   const trailLayer = document.querySelector("[data-cursor-trail]");
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -113,8 +124,71 @@ document.addEventListener("DOMContentLoaded", () => {
     requestAnimationFrame(step);
   };
 
+  const formatUptime = (seconds) => {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const days = Math.floor(total / 86400);
+    const hours = Math.floor((total % 86400) / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    const parts = [];
+    if (days) parts.push(`${days}d`);
+    if (hours) parts.push(`${hours}h`);
+    if (minutes) parts.push(`${minutes}m`);
+    if (!parts.length) parts.push(`${secs}s`);
+    return parts.join(" ");
+  };
+
+  const formatTimestamp = (value) => {
+    if (!value) return "never";
+    const date = new Date(value * 1000);
+    if (Number.isNaN(date.getTime())) return "never";
+    return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+  };
+
+  const setText = (nodes, text) => {
+    nodes.forEach((node) => {
+      if (node.textContent !== text) {
+        node.textContent = text;
+      }
+    });
+  };
+
+  let statusOnline = false;
+  let uptimeBase = 0;
+  let uptimeBaseAt = performance.now();
+
+  const updateStatus = (data) => {
+    if (!hasStatus) return;
+    statusOnline = Boolean(data.online);
+    setText(statusNodes.state, statusOnline ? "online" : "offline");
+    setText(
+      statusNodes.lede,
+      statusOnline
+        ? "meow bot is connected and meowing. the purr engine is warm."
+        : "meow bot is not responding right now. it may be restarting or taking a very serious nap.",
+    );
+    statusNodes.dot.forEach((node) => node.classList.toggle("online", statusOnline));
+    statusNodes.fresh.forEach((node) => {
+      node.classList.toggle("on", statusOnline);
+      node.textContent = statusOnline ? "fresh" : "stale";
+    });
+    statusNodes.cat.forEach((node) => node.classList.toggle("is-awake", statusOnline));
+    setText(statusNodes.heartbeat, formatTimestamp(data.last_heartbeat));
+    setText(statusNodes.started, formatTimestamp(data.started_at));
+
+    uptimeBaseAt = performance.now();
+    uptimeBase = statusOnline ? Number(data.uptime_seconds) || 0 : 0;
+    setText(statusNodes.uptime, formatUptime(uptimeBase));
+  };
+
+  const tickUptime = () => {
+    if (!hasStatus || !statusNodes.uptime.length) return;
+    const elapsed = Math.floor((performance.now() - uptimeBaseAt) / 1000);
+    setText(statusNodes.uptime, formatUptime(statusOnline ? uptimeBase + elapsed : 0));
+  };
+
   const refreshStats = async () => {
-    if (!statNodes.length) {
+    if (!statNodes.length && !hasStatus) {
       return;
     }
     try {
@@ -137,18 +211,27 @@ document.addEventListener("DOMContentLoaded", () => {
           animateNumber(node, data[key], firstPaint ? 920 : 620);
         }
       });
+      updateStatus(data);
     } catch (error) {
       /* live stats are optional */
     }
   };
 
-  if (statNodes.length) {
+  if (statNodes.length || hasStatus) {
     refreshStats();
     window.setInterval(() => {
       if (document.visibilityState === "visible") {
         refreshStats();
       }
     }, 15000);
+  }
+
+  if (hasStatus) {
+    window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        tickUptime();
+      }
+    }, 1000);
   }
 
   const meows = [
