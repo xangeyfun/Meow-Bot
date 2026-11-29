@@ -69,6 +69,9 @@ it watches chat for meow like messages and replies with a random meow. server ad
 | `FLASK_PORT` | no | website port. Defaults to `8000` |
 | `FLASK_DEBUG` | no | set to `1` for Flask debug mode |
 | `CACHE_TTL` | no | website stats cache in seconds. Defaults to `20` |
+| `VOTE_EMOJI` | no | custom emoji for the vote button. Defaults to `<:catvote:1576651148629245952>` |
+
+The default button emoji uses `static/img/cat-vote.png`. To use a different one, upload it to Discord and set `VOTE_EMOJI` to its emoji markup.
 
 ## commands
 
