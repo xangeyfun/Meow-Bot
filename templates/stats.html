@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}stats | {{ bot_name }}{% endblock %}
-{% block description %}live meow counts and averages for meow bot.{% endblock %}
+{% block description %}live meow counts, averages, and recent activity for meow bot.{% endblock %}
 {% block content %}
 <section class="page-head">
   <p class="eyebrow">stats</p>
@@ -8,25 +8,64 @@
   <p class="lede">every reply is a point. here is how the scoreboard looks right now. the cat keeps excellent records.</p>
 </section>
 
-<section class="stat-grid">
-  <div class="stat-card"><span class="stat-number" data-stat="total_meows">{{ "{:,}".format(stats.total_meows) }}</span><span class="stat-label">total meows</span></div>
-  <div class="stat-card"><span class="stat-number" data-stat="total_guilds">{{ "{:,}".format(stats.total_guilds) }}</span><span class="stat-label">servers</span></div>
-  <div class="stat-card"><span class="stat-number" data-stat="total_users">{{ "{:,}".format(stats.total_users) }}</span><span class="stat-label">meowers</span></div>
-  <div class="stat-card"><span class="stat-number">{{ "{:,.1f}".format(stats.meows_per_user) }}</span><span class="stat-label">meows per meower</span></div>
+<section class="stats-hero">
+  <div class="hero-main">
+    <p class="hero-label">meows in 24h</p>
+    <span class="hero-number" data-stat="meows_24h">{{ "{:,}".format(stats.meows_24h) }}</span>
+    <p class="hero-note">fresh replies from the last day.</p>
+  </div>
+  <div class="hero-meta">
+    <div class="hero-meta-item"><span>{{ "{:,.1f}".format(stats.meows_per_guild) }}</span><span>meows per server</span></div>
+    <div class="hero-meta-item"><span>{{ "{:,.1f}".format(stats.meows_per_user) }}</span><span>meows per meower</span></div>
+    <div class="hero-meta-item"><span>{{ stats.last_meow_at|timestamp }}</span><span>last recorded meow</span></div>
+  </div>
 </section>
 
-<section class="section split">
-  <div>
-    <h2>the meow math</h2>
-    <div class="status-panel">
-      <div class="status-row"><span>meows per server</span><span>{{ "{:,.1f}".format(stats.meows_per_guild) }}</span></div>
-      <div class="status-row"><span>last heartbeat</span><span>{{ stats.last_heartbeat|timestamp }}</span></div>
-    </div>
+<section class="section tally-section">
+  <div class="section-head">
+    <h2>the tally</h2>
+    <p class="lede">the big numbers, plus the people and places behind them.</p>
   </div>
+  <div class="stat-grid">
+    <div class="stat-card"><span class="stat-number" data-stat="total_meows">{{ "{:,}".format(stats.total_meows) }}</span><span class="stat-label">total meows</span></div>
+    <div class="stat-card"><span class="stat-number" data-stat="total_guilds">{{ "{:,}".format(stats.total_guilds) }}</span><span class="stat-label">servers</span></div>
+    <div class="stat-card"><span class="stat-number" data-stat="total_users">{{ "{:,}".format(stats.total_users) }}</span><span class="stat-label">meowers</span></div>
+    <div class="stat-card"><span class="stat-number" data-stat="meows_7d">{{ "{:,}".format(stats.meows_7d) }}</span><span class="stat-label">meows in 7d</span></div>
+    <div class="stat-card"><span class="stat-number" data-stat="active_meowers_24h">{{ "{:,}".format(stats.active_meowers_24h) }}</span><span class="stat-label">active in 24h</span></div>
+    <div class="stat-card"><span class="stat-number" data-stat="active_meowers_7d">{{ "{:,}".format(stats.active_meowers_7d) }}</span><span class="stat-label">active in 7d</span></div>
+    <div class="stat-card"><span class="stat-number"><span data-stat="repeat_meowers_pct">{{ stats.repeat_meowers_pct }}</span>%</span><span class="stat-label">repeat meowers</span></div>
+    <div class="stat-card"><span class="stat-number">{% if stats.busiest_hour_utc is none %}—{% else %}{{ "%02d:00"|format(stats.busiest_hour_utc) }}{% endif %}</span><span class="stat-label">busiest hour 30d utc</span></div>
+  </div>
+</section>
+
+<section class="section activity-section">
+  <div class="section-head">
+    <h2>last 7 days</h2>
+    <p class="lede">daily totals from hourly rollups, grouped in UTC.</p>
+  </div>
+  <div class="activity-layout">
+    <div class="activity-chart">
+      {% set peak = stats.peak_day_meows or 1 %}
+      {% for entry in stats.daily_7d %}
+      {% set percent = ((entry.meows / peak) * 100)|round|int %}
+      <div class="activity-row">
+        <span class="activity-day">{{ entry.day }}</span>
+        <progress class="activity-bar" max="100" value="{{ percent }}" aria-label="{{ entry.day }}: {{ entry.meows }} meows">{{ percent }}%</progress>
+        <span class="activity-value">{{ "{:,}".format(entry.meows) }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <aside class="activity-aside">
+      <div class="aside-metric"><span class="aside-label">peak day</span><span class="aside-number">{{ "{:,}".format(stats.peak_day_meows) }}</span></div>
+      <div class="aside-metric"><span class="aside-label">daily average</span><span class="aside-number">{{ "{:,.1f}".format((stats.meows_7d / 7)|round(1)) }}</span></div>
+    </aside>
+  </div>
+</section>
+
+<section class="section note-section">
   <div class="note-card">
     <h3>how the counting works</h3>
-    <p>the bot counts a meow when it successfully replies. messages dropped by the rate limit are not counted.</p>
-    <p>only totals are shown here. server and user ids stay in the database. the cat cannot be bribed for details.</p>
+    <p>a successful reply adds one meow. recent activity is grouped into utc hours and kept for 30 days.</p>
   </div>
 </section>
 {% endblock %}
