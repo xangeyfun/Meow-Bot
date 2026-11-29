@@ -23,5 +23,5 @@
 <p>threads count as their own channels. if you want the cat in a thread, add that thread to the allow list. use <code>/config</code> to add, remove, or clear rules.</p>
 <h2>matching limits</h2>
 <p>very long messages are only checked for the first 2000 characters. advanced patterns are also time limited, so a bad pattern cannot slow down the bot.</p>
-<p>custom text is never saved to the database. only trigger patterns and replies are stored. read the <a href="{{ url_for('privacy_page') }}">privacy page</a> for the full data picture.</p>
+<p>the <a href="{{ url_for('privacy_page') }}">privacy page</a> lists what the bot keeps and for how long.</p>
 {% endblock %}
