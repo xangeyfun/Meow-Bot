@@ -39,3 +39,15 @@ def test_migrates_custom_triggers_columns(tmp_path):
     assert row["response"] == ""
     assert row["simple_text"] is None
     conn.close()
+
+
+def test_creates_hourly_activity_table(tmp_path):
+    path = tmp_path / "fresh.db"
+    conn = get_db(str(path))
+
+    create_schema(conn)
+    create_schema(conn)
+
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(meow_activity_hourly)")}
+    assert columns == {"bucket_start", "meows"}
+    conn.close()
