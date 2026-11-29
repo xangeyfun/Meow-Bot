@@ -94,6 +94,15 @@ def create_schema(conn):
     )
 
     cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS meow_activity_hourly (
+            bucket_start INTEGER PRIMARY KEY,
+            meows INTEGER NOT NULL DEFAULT 0
+        )
+        """
+    )
+
+    cur.execute(
         "INSERT OR IGNORE INTO bot_stats (id, total_meows, total_guilds, total_users) VALUES (1, 0, 0, 0)"
     )
     cur.execute(
