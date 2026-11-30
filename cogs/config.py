@@ -654,14 +654,14 @@ class SimpleTriggerModal(discord.ui.Modal):
         self.parent_view = parent_view
 
         self.trigger_input = discord.ui.TextInput(
-            label="phrase to watch for",
-            placeholder="mrrp",
+            label="phrase (bot watches for this)",
+            placeholder="e.g. mrrp - the bot replies when a message contains this",
             max_length=MAX_SIMPLE_LENGTH,
             default=(trigger.simple_text or trigger.name) if editing else None,
         )
         self.response_input = discord.ui.TextInput(
-            label="bot reply",
-            placeholder="mrrp back :3",
+            label="bot reply (message to send)",
+            placeholder="e.g. mrrp back :3 - what the bot sends",
             max_length=MAX_RESPONSE_LENGTH,
             style=discord.TextStyle.paragraph,
             default=trigger.response if editing else None,
@@ -726,20 +726,20 @@ class AdvancedTriggerModal(discord.ui.Modal):
         self.parent_view = parent_view
 
         self.name_input = discord.ui.TextInput(
-            label="name",
-            placeholder="mrrp",
+            label="trigger name (for you)",
+            placeholder="e.g. mrrp - a short label to find this trigger later",
             max_length=MAX_NAME_LENGTH,
             default=trigger.name if editing else None,
         )
         self.pattern_input = discord.ui.TextInput(
-            label="regex",
-            placeholder="^(mrr+p)+$",
+            label="regex (pattern to match)",
+            placeholder="e.g. ^(mrr+p)+$ - the pattern the bot matches",
             max_length=MAX_PATTERN_LENGTH,
             default=trigger.pattern if editing else None,
         )
         self.response_input = discord.ui.TextInput(
-            label="bot reply",
-            placeholder="mrrp back :3",
+            label="bot reply (message to send)",
+            placeholder="e.g. mrrp back :3 - what the bot sends",
             max_length=MAX_RESPONSE_LENGTH,
             style=discord.TextStyle.paragraph,
             default=trigger.response if editing else None,
@@ -1016,7 +1016,7 @@ class ConfigCog(commands.Cog):
             title="manage triggers",
             description=(
                 "turn triggers on or off, or add, edit, and remove custom triggers. "
-                "simple mode is best for most servers. advanced mode takes regex."
+                "simple mode matches a word or phrase. advanced mode uses regex for custom matching."
             ),
             color=COLOR,
         )
@@ -1074,7 +1074,7 @@ class ConfigCog(commands.Cog):
     def build_add_embed(self):
         embed = discord.Embed(
             title="add a trigger",
-            description="pick simple for a word or phrase and a reply.",
+            description="pick simple for a phrase, or advanced for a regex pattern.",
             color=COLOR,
         )
         embed.add_field(
@@ -1087,7 +1087,7 @@ class ConfigCog(commands.Cog):
         )
         embed.add_field(
             name="advanced",
-            value="write a regex and the reply. for exact control.",
+            value="write a regex pattern and the reply. the pattern decides which messages get a reply.",
             inline=False,
         )
         return embed
@@ -1095,8 +1095,8 @@ class ConfigCog(commands.Cog):
     def build_edit_embed(self, names):
         embed = discord.Embed(
             title="edit a custom trigger",
-            description="pick one. simple triggers open the simple editor. "
-            "advanced triggers open the regex editor.",
+            description="pick one. simple triggers match a word or phrase. "
+            "advanced triggers match a regex pattern.",
             color=COLOR,
         )
         embed.add_field(
