@@ -19,7 +19,7 @@ BUILTIN_MATCH_BUDGET = 0.02
 VALIDATION_TIMEOUT = 0.1
 
 CAT_SOUND = r"(?:m+[erao]+[wp]+|n+y+a+|p+u*r+)s*"
-DOG_SOUND = r"(?:w+[oa]+f+|b+a+r+k+|a+r+f+|w*r+u+f+|a+w+o+)s*"
+DOG_SOUND = r"(?:w+[oa]+f+|b+a+r+k+|a+r+f+|w*r+u+f+|a+w+r*o+f*)s*"
 TRAILING = r"[.!?,;:~]*\s*(?:[:;=]-?[']?[()DPp3cC]+|<3)?"
 CAT_PATTERN = rf"^\**((?:{CAT_SOUND}\**\s*{TRAILING}\s*)+)\**$"
 DOG_PATTERN = rf"^\**((?:{DOG_SOUND}\**\s*{TRAILING}\s*)+)\**$"
