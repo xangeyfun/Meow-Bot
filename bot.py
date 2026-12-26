@@ -27,7 +27,7 @@ bot = commands.Bot(
     intents=intents,
     help_command=None,
     status=discord.Status.online,
-    activity=discord.Activity(type=discord.ActivityType.watching, name="for meows | /help"),
+    activity=discord.CustomActivity(name="Watching for meows | /help"),
     chunk_guilds_at_startup=False,
 )
 TOKEN = os.getenv("TOKEN") or ""
@@ -39,6 +39,7 @@ bot._stop_event = asyncio.Event()
 EXTENSIONS = (
     "cogs.events",
     "cogs.general",
+    "cogs.messagelog",
     "cogs.reactions",
     "cogs.config",
     "cogs.stats",
