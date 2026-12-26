@@ -16,11 +16,12 @@
     <li>server settings, including custom triggers (their patterns and replies), channel filters, and which triggers are on or off.</li>
     <li>a heartbeat timestamp and basic bot totals for the status page.</li>
     <li>hourly aggregate meow totals for activity charts, kept for 30 days.</li>
+    <li>debug logs, when enabled. these include non-bot message content, author, server or DM, channel, and the first attachment/embed/sticker link, written to the console or system journal.</li>
   </ul>
 
   <h2>what it does not store</h2>
   <ul>
-    <li>message content. messages are checked in memory and then discarded.</li>
+    <li>message content in the bot database. messages are checked in memory and then discarded unless debug logging is enabled.</li>
     <li>usernames, avatars, email addresses, or payment information.</li>
     <li>analytics, advertising identifiers, or tracking data.</li>
   </ul>
