@@ -15,6 +15,14 @@ RESPONSES_PATH = Path(__file__).resolve().parents[1] / "responses.json"
 with RESPONSES_PATH.open(encoding="utf-8") as handle:
     RESPONSES = json.load(handle)
 
+TUTORIAL = (
+    "meow! here's how to use meow bot:\n"
+    "- say `meow`, `mreow`, `mew`, `mrow`, `mrrp`, `nya`, or `purr` and I'll reply\n"
+    "- use `/help` to see all commands\n"
+    "- server admins can use `/config` to add custom triggers, custom replies, and channel filters\n"
+    "- add `hidden:true` to commands if you want a private reply"
+)
+
 
 class ReactionsCog(commands.Cog):
     def __init__(self, bot):
@@ -29,14 +37,19 @@ class ReactionsCog(commands.Cog):
         except Exception:
             logger.exception("Failed to handle a message")
 
+    def _is_mentioned(self, message: discord.Message) -> bool:
+        bot_user = self.bot.user
+        return bot_user is not None and any(user.id == bot_user.id for user in message.mentions)
+
     async def _handle_message(self, message: discord.Message):
         if message.guild is None:
             return
         if message.author.bot or getattr(message, "webhook_id", None):
             return
 
+        mentioned = self._is_mentioned(message)
         content = message.content.strip()
-        if not content:
+        if not content and not mentioned:
             return
 
         config = self.store.get(message.guild.id)
@@ -45,14 +58,18 @@ class ReactionsCog(commands.Cog):
         if not config.channel_allowed(message.channel.id):
             return
 
-        result = match_message(content, config.custom_triggers, config.builtin_enabled)
-        if result is None:
+        result = None if not content else match_message(
+            content, config.custom_triggers, config.builtin_enabled
+        )
+        if result is None and not mentioned:
             return
 
         if not self.buckets.allow(message.guild.id, message.channel.id):
             return
 
-        if result.response:
+        if mentioned:
+            reply = TUTORIAL
+        elif result and result.response:
             reply = result.response
         else:
             pool = RESPONSES.get(result.pool) or RESPONSES["meow"]
