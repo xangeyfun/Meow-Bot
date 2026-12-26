@@ -7,6 +7,9 @@ load_dotenv()
 
 LOG_FORMAT = "%(levelname)-8s %(name)s  %(message)s"
 TRUTHY = {"1", "true", "yes", "on"}
+MESSAGE_LEVEL = 22
+
+logging.addLevelName(MESSAGE_LEVEL, "MESSAGE")
 
 
 def _env_flag(name):
