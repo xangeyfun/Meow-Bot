@@ -47,7 +47,7 @@ class ReactionsCog(commands.Cog):
         if message.author.bot or getattr(message, "webhook_id", None):
             return
 
-        mentioned = self._is_mentioned(message)
+        mentioned = f"<@{self.bot.user.id}>" in message.content.strip()
         content = message.content.strip()
         if not content and not mentioned:
             return
